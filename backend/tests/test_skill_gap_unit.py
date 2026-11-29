@@ -156,3 +156,40 @@ def test_gemini_failure_falls_back_to_deterministic(monkeypatch):
     text, source = explanation_service.generate_explanation(fake_engine_result(MatchClassification.gap, None))
     assert source == ExplanationSource.deterministic
     assert "FastAPI" in text
+
+
+# ---- parallel explanations with a time budget ----
+
+def test_parallel_explanations_keep_order_and_use_gemini(monkeypatch):
+    def fake_generate(**kwargs):
+        return SimpleNamespace(text="Gemini sentence.")
+
+    monkeypatch.setattr(
+        explanation_service, "_client", SimpleNamespace(models=SimpleNamespace(generate_content=fake_generate))
+    )
+    results = [fake_engine_result(MatchClassification.gap, None) for _ in range(7)]
+    out = explanation_service.generate_explanations(results, timeout_seconds=5)
+    assert len(out) == 7
+    assert all(source == ExplanationSource.gemini for _, source in out)
+
+
+def test_slow_gemini_explanations_fall_back_within_time_budget(monkeypatch):
+    import time
+
+    def slow_generate(**kwargs):
+        time.sleep(1.5)
+        return SimpleNamespace(text="Too late.")
+
+    monkeypatch.setattr(
+        explanation_service, "_client", SimpleNamespace(models=SimpleNamespace(generate_content=slow_generate))
+    )
+    results = [fake_engine_result(MatchClassification.gap, None) for _ in range(3)]
+    start = time.monotonic()
+    out = explanation_service.generate_explanations(results, timeout_seconds=0.3)
+    assert time.monotonic() - start < 1.0
+    assert [source for _, source in out] == [ExplanationSource.deterministic] * 3
+    assert all("FastAPI" in text for text, _ in out)
+
+
+def test_no_results_means_no_explanations():
+    assert explanation_service.generate_explanations([]) == []

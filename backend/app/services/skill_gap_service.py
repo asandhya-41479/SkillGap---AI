@@ -2,7 +2,7 @@ from fastapi import HTTPException, status
 from sqlalchemy.orm import Session, joinedload
 
 from app.models.skill_gap import SkillGapAnalysis, SkillGapResult, AnalysisStatus
-from app.services.explanation_service import generate_explanation
+from app.services.explanation_service import generate_explanations
 from app.services.job_service import get_owned_job
 from app.services.skill_gap_engine import run_gap_analysis
 from app.services.skill_service import get_user_skills
@@ -46,8 +46,10 @@ def run_and_store_analysis(db: Session, user_id: int, job_id: int) -> SkillGapAn
     db.add(analysis)
     db.flush()
 
-    for engine_result in engine_results:
-        explanation_text, explanation_source = generate_explanation(engine_result)
+    # All explanations are generated in parallel with a time budget (see explanation_service).
+    explanations = generate_explanations(engine_results)
+
+    for engine_result, (explanation_text, explanation_source) in zip(engine_results, explanations):
 
         db.add(SkillGapResult(
             analysis_id=analysis.id,

@@ -1,8 +1,10 @@
 import logging
+from concurrent.futures import ThreadPoolExecutor, wait
 
 from google import genai
 
 from app.core.config import settings
+from app.core.skill_gap_config import EXPLANATION_MAX_PARALLEL, EXPLANATION_TIMEOUT_SECONDS
 from app.services.gemini_fallback import generate_with_fallback
 from app.models.skill_gap import ExplanationSource, MatchClassification
 from app.services.skill_gap_engine import GapEngineResult
@@ -10,6 +12,7 @@ from app.services.skill_gap_engine import GapEngineResult
 logger = logging.getLogger(__name__)
 
 _client = genai.Client(api_key=settings.gemini_api_key)
+_explain_pool = ThreadPoolExecutor(max_workers=EXPLANATION_MAX_PARALLEL, thread_name_prefix="gap-explain")
 
 _EXPLANATION_PROMPT = """You are writing a one-sentence explanation for a skill-gap analysis result.
 You must NOT invent facts. Use only the information given below.
@@ -77,3 +80,36 @@ def generate_explanation(result: GapEngineResult) -> tuple[str, ExplanationSourc
     except Exception:
         logger.warning("Gemini explanation failed, using deterministic fallback", exc_info=True)
         return _deterministic_explanation(result), ExplanationSource.deterministic
+
+
+def generate_explanations(
+    results: list[GapEngineResult], timeout_seconds: float = EXPLANATION_TIMEOUT_SECONDS
+) -> list[tuple[str, ExplanationSource]]:
+    """
+    Explanations for every result, in the same order as `results`.
+    The Gemini calls run in parallel (EXPLANATION_MAX_PARALLEL at a time) instead of
+    one after another. Any call not finished within `timeout_seconds` gets the
+    deterministic template, so an analysis never waits longer than the budget.
+    """
+    if not results:
+        return []
+    futures = [_explain_pool.submit(generate_explanation, r) for r in results]
+    done, _ = wait(futures, timeout=timeout_seconds)
+
+    explanations: list[tuple[str, ExplanationSource]] = []
+    timed_out = 0
+    for result, future in zip(results, futures):
+        if future in done:
+            try:
+                explanations.append(future.result())
+                continue
+            except Exception:   # generate_explanation already falls back; this is only a safety net
+                logger.warning("Explanation worker failed, using deterministic fallback", exc_info=True)
+        else:
+            future.cancel()     # stops calls that have not started yet
+            timed_out += 1
+        explanations.append((_deterministic_explanation(result), ExplanationSource.deterministic))
+    if timed_out:
+        logger.warning("%d of %d Gemini explanations timed out after %ss; used templates",
+                       timed_out, len(results), timeout_seconds)
+    return explanations

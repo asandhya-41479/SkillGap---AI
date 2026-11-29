@@ -58,3 +58,9 @@ ECOSYSTEM_TRANSFERABLE_PAIRS: set[frozenset[str]] = {
     frozenset({"javascript", "node.js"}),
     frozenset({"javascript", "express"}),
 }
+
+# Gap explanations (Gemini wording only). The calls for all requirements run in
+# parallel; any call not finished within the time budget gets the deterministic
+# template, so one analysis never waits longer than this for Gemini.
+EXPLANATION_MAX_PARALLEL = 5
+EXPLANATION_TIMEOUT_SECONDS = 20
