@@ -6,6 +6,7 @@ import { getSkills } from '../api/skills';
 import { listAnalyses, getAnalysisResults } from '../api/skillGap';
 import { listRoadmaps } from '../api/roadmaps';
 import { getLatestReadinessForJob, getReadinessHistory } from '../api/readiness';
+import { listCareerActions } from '../api/career';
 import Constellation from '../components/charts/Constellation';
 import Gauge from '../components/charts/Gauge';
 import TrendLine from '../components/charts/TrendLine';
@@ -47,7 +48,7 @@ function Dashboard() {
   const { user } = useAuth();
   const [state, setState] = useState({ loading: true, error: '' });
   const [data, setData] = useState({ jobs: [], skills: [], analyses: [], roadmaps: [] });
-  const [focus, setFocus] = useState({ job: null, analysis: null, results: [], readiness: null, history: [] });
+  const [focus, setFocus] = useState({ job: null, analysis: null, results: [], readiness: null, history: [], actions: [] });
 
   useEffect(() => {
     let alive = true;
@@ -59,10 +60,13 @@ function Dashboard() {
         const newest = [...a.data].sort((x, y) => new Date(y.created_at) - new Date(x.created_at))[0];
         if (newest) {
           const jobId = newest.job_description_id;
-          const [res, rd, hist] = await Promise.all([
+          // Career actions are read only (GET /career/actions never builds a plan), so the
+          // Career plan step is done only after the user has generated a plan for this job.
+          const [res, rd, hist, acts] = await Promise.all([
             getAnalysisResults(newest.id),
             getLatestReadinessForJob(jobId).catch(() => null),
             getReadinessHistory(jobId).catch(() => null),
+            listCareerActions({ job_id: jobId }).catch(() => null),
           ]);
           if (!alive) return;
           setFocus({
@@ -71,6 +75,7 @@ function Dashboard() {
             results: res.data,
             readiness: rd?.data || null,
             history: hist?.data?.points || [],
+            actions: acts?.data || [],
           });
         }
         setState({ loading: false, error: '' });
@@ -98,7 +103,7 @@ function Dashboard() {
     { title: 'Gap analysis', sub: focus.analysis ? `${results.length} requirements` : 'Not run yet', done: !!focus.analysis, to: '/skill-gap' },
     { title: 'Roadmap', sub: data.roadmaps.length ? `${data.roadmaps.length} roadmap${data.roadmaps.length === 1 ? '' : 's'}` : 'Not created', done: data.roadmaps.length > 0, to: '/roadmap' },
     { title: 'Readiness', sub: rd?.score != null ? `${Math.round(rd.score)}/100` : 'Not checked', done: rd?.score != null, to: '/readiness' },
-    { title: 'Career plan', sub: 'Next actions', done: false, to: '/career' },
+    { title: 'Career plan', sub: focus.actions.length ? `${focus.actions.length} action${focus.actions.length === 1 ? '' : 's'}` : 'Next actions', done: focus.actions.length > 0, to: '/career' },
   ];
   const currentIdx = steps.findIndex((s) => !s.done);
 
