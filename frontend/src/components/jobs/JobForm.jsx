@@ -23,7 +23,7 @@ export default function JobForm({ onSubmit, submitting }) {
         <div className="flex flex-col gap-1.5">
           <label htmlFor="jb-role" className="field-label">Target role</label>
           <input id="jb-role" required maxLength={150} value={form.target_role}
-            onChange={(e) => setForm({ ...form, target_role: e.target.value })} className={inputCls} placeholder="e.g. Agentic AI Engineer" />
+            onChange={(e) => setForm({ ...form, target_role: e.target.value })} className={inputCls} placeholder="e.g. Data Analyst, Frontend Developer" />
         </div>
         <div className="flex flex-col gap-1.5">
           <label htmlFor="jb-title" className="field-label">Title <span className="font-normal text-muted">(optional)</span></label>

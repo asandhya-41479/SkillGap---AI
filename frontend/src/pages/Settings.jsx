@@ -5,8 +5,12 @@ import { Field, FormError } from '../components/auth/FormBits';
 import { connectGithub, getGithubStatus } from '../api/github';
 
 // Suggestions only: the target role stays free text.
-const ROLE_SUGGESTIONS = ['Agentic AI Engineer', 'AI Engineer', 'Machine Learning Engineer', 'Data Scientist', 'Data Analyst',
-  'Backend Developer', 'Full Stack Developer', 'Frontend Developer', 'DevOps Engineer', 'Cloud Engineer'];
+// Mixed on purpose: SkillGap AI works for any role, not one field.
+const ROLE_SUGGESTIONS = [
+  'Data Analyst', 'Frontend Developer', 'Backend Developer', 'Full Stack Developer', 'Mobile App Developer',
+  'Software Tester (QA)', 'UI/UX Designer', 'Data Scientist', 'Machine Learning Engineer', 'AI Engineer',
+  'Agentic AI Engineer', 'DevOps Engineer', 'Cloud Engineer', 'Cybersecurity Analyst', 'Business Analyst',
+];
 
 // Profile details (PUT /users/me) and password change (PUT /users/me/password).
 function Settings() {

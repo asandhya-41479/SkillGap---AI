@@ -62,7 +62,7 @@ function Register() {
           value={name} onChange={(e) => setName(e.target.value)} required maxLength={100} />
         <Field id="email" label="Email address" icon="mail" type="email" placeholder="you@example.com" autoComplete="email"
           value={email} onChange={(e) => setEmail(e.target.value)} required />
-        <Field id="role" label="Target career role" icon="case" placeholder="e.g. Agentic AI Engineer" hint="Optional"
+        <Field id="role" label="Target career role" icon="case" placeholder="e.g. Data Analyst, Web Developer, AI Engineer" hint="Optional"
           value={targetRole} onChange={(e) => setTargetRole(e.target.value)} maxLength={150} />
         <div className="grid gap-3 sm:grid-cols-2">
           <Field id="password" label="Password" type="password" placeholder="8–128 characters" autoComplete="new-password"
